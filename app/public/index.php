@@ -3,9 +3,22 @@ $requestPath = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
 if (!in_array($requestPath, ['/', '/index.php'], true)) { http_response_code(404); exit('Page not found.'); }
 require dirname(__DIR__) . '/src/bootstrap.php'; ?>
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ParcelTrack Lite | <?= e(ucfirst($page)) ?></title><link rel="stylesheet" href="style.css"></head>
-<body><header><a class="brand" href="/?page=<?= $user ? 'dashboard' : 'login' ?>"><span class="mark">P</span> ParcelTrack <b>Lite</b></a><span class="top-label">ACCOUNT PORTAL</span></header>
-<main><aside><p class="eyebrow">RAPIDEXPRESS / PARCELTRACK LITE</p><h1>Every delivery starts with trusted access.</h1><p class="intro">One account. The right permissions. A clear path from parcel registration to delivery.</p><div class="route"><span>01</span> Register <i></i><span>02</span> Assign <i></i><span>03</span> Deliver</div><div class="owner"><strong>Login and User Management</strong><br>Module 1 · ALMAQDI · 302668</div></aside>
+<html lang="en">
+  <head>
+    <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>ParcelTrack Lite | <?= e(ucfirst($page)) ?></title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+<body>
+  <header><a class="brand" href="/?page=<?= $user ? 'dashboard' : 'login' ?>"><span class="mark">P</span> ParcelTrack <b>Lite</b></a><span class="top-label">ACCOUNT PORTAL</span></header>
+<main>
+  <aside><p class="eyebrow">RAPIDEXPRESS / PARCELTRACK LITE</p>
+    <h1>Every delivery starts with trusted access.</h1>
+    <p class="intro">One account. The right permissions. A clear path from parcel registration to delivery.</p>
+    <div class="route">
+      <span>01</span> Register <i></i><span>02</span> Assign <i></i><span>03</span> Deliver</div><div class="owner"><strong>Login and User Management</strong><br>Module 1 · ALMAQDI · 302668
+    </div>
+  </aside>
 <section class="panel">
 <?php if ($notice): ?><div class="notice" role="status"><?= e($notice) ?></div><?php endif; ?>
 <?php foreach ($errors as $err): ?><div class="error" role="alert"><?= e($err) ?></div><?php endforeach; ?>
@@ -21,4 +34,8 @@ require dirname(__DIR__) . '/src/bootstrap.php'; ?>
 <?php elseif ($page === 'users'): ?>
 <p class="eyebrow">ADMINISTRATOR</p><h2>Manage rider accounts</h2><p class="muted">Create individual accounts and disable access when a rider leaves.</p><form method="post"><?= csrf() ?><input type="hidden" name="action" value="create_rider"><div class="grid"><label>Full name<input name="name" maxlength="100" required></label><label>Email address<input type="email" name="email" maxlength="190" required></label></div><div class="grid"><label>Initial password<input type="password" name="password" minlength="10" maxlength="72" autocomplete="new-password" required></label><label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required></label></div><button>Create rider account</button></form><h3>Riders</h3><div class="table-wrap"><table><thead><tr><th>Name</th><th>Email</th><th>Access</th><th>Action</th></tr></thead><tbody><?php foreach (query("SELECT id,name,email,active FROM users WHERE role = 'Rider' ORDER BY id DESC")->fetchAll() as $r): ?><tr><td><?= e($r['name']) ?></td><td><?= e($r['email']) ?></td><td><?= $r['active'] ? 'Active' : 'Disabled' ?></td><td><form method="post"><?= csrf() ?><input type="hidden" name="action" value="toggle_rider"><input type="hidden" name="id" value="<?= e($r['id']) ?>"><button class="small outline"><?= $r['active'] ? 'Disable' : 'Enable' ?></button></form></td></tr><?php endforeach; ?></tbody></table></div><p class="foot"><a href="/?page=dashboard">Back to account</a></p>
 <?php else: ?><h2>Sign out</h2><form method="post"><?= csrf() ?><button>Confirm sign out</button></form><?php endif; ?>
-</section></main><footer>ParcelTrack Lite · Secure parcel tracking for RapidExpress</footer></body></html>
+</section>
+  </main>
+    <footer>ParcelTrack Lite · Secure parcel tracking for RapidExpress</footer>
+  </body>
+</html>

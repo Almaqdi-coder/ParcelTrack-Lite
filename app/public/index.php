@@ -208,4 +208,5 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 
   <footer>ParcelTrack Lite · Secure parcel tracking for RapidExpress</footer>
 </body>
+
 </html>

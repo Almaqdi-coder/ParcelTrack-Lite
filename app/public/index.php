@@ -22,7 +22,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
     <span class="top-label">ACCOUNT PORTAL</span>
   </header>
 
-  <main>
+  <main<?= m3_handles($page) ? ' class="wide"' : '' ?>>
     <aside>
       <p class="eyebrow">RAPIDEXPRESS / PARCELTRACK LITE</p>
       <h1>Every delivery starts with trusted access.</h1>
@@ -104,6 +104,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
           <?php if ($user['role'] === 'Admin'): ?>
             <a class="button" href="/?page=users">Manage rider accounts →</a>
           <?php endif; ?>
+          <?php m3_nav_links($user); ?>
           <a class="secondary" href="/?page=password">Change password</a>
         </nav>
         <p class="muted">Your account is ready. Parcel registration and delivery functions will be connected by the group.</p>
@@ -196,6 +197,9 @@ require dirname(__DIR__) . '/src/bootstrap.php';
         </div>
         <p class="foot"><a href="/?page=dashboard">Back to account</a></p>
 
+      <?php elseif (m3_handles($page)): ?>
+        <?php m3_render($page, $user); ?>
+
       <?php else: ?>
         <h2>Sign out</h2>
         <form method="post">
@@ -209,4 +213,4 @@ require dirname(__DIR__) . '/src/bootstrap.php';
   <footer>ParcelTrack Lite · Secure parcel tracking for RapidExpress</footer>
 </body>
 
-</html>
+</html>

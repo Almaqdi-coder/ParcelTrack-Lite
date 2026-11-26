@@ -358,3 +358,100 @@ footer {
         height: 72px
     }
 }
+/* ===== Module 3: delivery update and admin dashboard ===== */
+main.wide {
+    grid-template-columns: 1fr
+}
+
+main.wide aside {
+    display: none
+}
+
+.subnav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 22px;
+    font-size: 12px
+}
+
+.subnav a.on {
+    font-weight: 700
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+    margin: 18px 0 8px
+}
+
+.stat {
+    border: 1px solid #dce5de;
+    border-radius: 14px;
+    padding: 16px
+}
+
+.stat strong {
+    display: block;
+    font-size: 28px
+}
+
+.stat span {
+    font-size: 11px;
+    color: #75877a
+}
+
+.badge {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 99px;
+    font-size: 11px;
+    font-weight: 700;
+    background: #eef3ef;
+    color: #3d5a4a
+}
+
+.badge.s-assigned {
+    background: #e3eefb;
+    color: #1d4f8a
+}
+
+.badge.s-out-for-delivery {
+    background: #fff1d6;
+    color: #8a5a00
+}
+
+.badge.s-delivered {
+    background: #dcf3e4;
+    color: #1d6b3a
+}
+
+.badge.s-failed {
+    background: #fbe0e0;
+    color: #9b2222
+}
+
+form.inline {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin: 0
+}
+
+form.inline select {
+    width: auto
+}
+
+select {
+    padding: 9px;
+    border: 1px solid #cfdad2;
+    border-radius: 10px;
+    font: inherit;
+    background: #fff;
+    width: 100%
+}
+
+nav a.button {
+    margin-right: 8px
+}

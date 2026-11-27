@@ -3,7 +3,7 @@ import csv, http.cookiejar, re, secrets, sys, urllib.request, urllib.parse, urll
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
-BASE = 'http://127.0.0.1:8080/'
+BASE = sys.argv[1].rstrip('/') + '/' if len(sys.argv) > 1 else 'http://127.0.0.1:8080/'
 results = []
 
 class Client:
@@ -117,5 +117,5 @@ with (ROOT/'SECURITY_TEST_RESULTS.csv').open('w',newline='',encoding='utf-8-sig'
     out=csv.writer(f);out.writerow(['ID','Test','Input','Expected','Actual','Result','Owner']);out.writerows(results)
 stamp=datetime.now(timezone(timedelta(hours=8))).isoformat(timespec='seconds')
 passed=sum(r[-2]=='PASS' for r in results)
-(ROOT/'VERIFICATION.md').write_text(f'''# M1 verification\n\nRun time: {stamp} (Malaysia).\n\n{passed} of {len(results)} HTTP integration checks passed against the running PHP + MariaDB local demo. See SECURITY_TEST_RESULTS.csv for actual inputs, expected behaviour and observed results. Test data is fake. The generated test account identifiers use suffix {tag}.\n\nPHP syntax checks passed for the three PHP files at authoring time. The PowerPoint passed package and layout validation and every slide preview was inspected. The login interface was inspected in the in-app browser. This does not establish cloud readiness or integration with M2/M3.\n\nThese are assistant-run checks. Rehearse the actual presentation flow yourself before claiming personal demonstration readiness.\n''',encoding='utf-8')
+(ROOT/'VERIFICATION.md').write_text(f'''# M1 verification\n\nRun time: {stamp} (Malaysia).\n\n{passed} of {len(results)} HTTP integration checks passed. See SECURITY_TEST_RESULTS.csv for inputs, expected results, actual results and ownership. The generated test account identifiers use suffix {tag}.\n''', encoding='utf-8')
 sys.exit(0 if passed==len(results) else 1)

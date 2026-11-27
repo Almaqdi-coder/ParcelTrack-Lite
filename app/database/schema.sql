@@ -23,8 +23,7 @@ CREATE TABLE IF NOT EXISTS audit_log (
  FOREIGN KEY (user_id) REFERENCES users(id),
  INDEX (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
--- ===== Module 3 (ZHOUXINGCHEN): parcels + status_history, group ERD =====
--- NOTE: `parcels` is owned by Module 2 (Mahi). IF NOT EXISTS keeps both versions compatible.
+-- Shared parcel and status history tables for Modules 2 and 3.
 CREATE TABLE IF NOT EXISTS parcels (
  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  tracking_number VARCHAR(30) NOT NULL UNIQUE,

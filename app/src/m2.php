@@ -165,6 +165,7 @@ function m2_create_parcel(int $sellerId, array $c): array
                 "INSERT INTO status_history (parcel_id, old_status, status, changed_by, note) VALUES (?, NULL, 'Registered', ?, 'Registered by seller')",
                 [$id, $sellerId]
             );
+            audit('parcel_registered', $sellerId);
             $pdo->commit();
             return [$id, $tn];
         } catch (PDOException $ex) {
@@ -184,7 +185,6 @@ function m2_post(string $page, array $user, array &$errors): void
     [$clean, $errs] = m2_validate($_POST);
     if ($errs) { http_response_code(400); foreach ($errs as $m) { $errors[] = $m; } audit('parcel_validation_failed', (int)$user['id']); return; }
     [$id, $tn] = m2_create_parcel((int)$user['id'], $clean);
-    audit('parcel_registered', (int)$user['id']);
     $_SESSION['notice'] = 'Parcel registered. Tracking number: ' . $tn;
     m2_go('parcel_detail', ['id' => $id]);
 }

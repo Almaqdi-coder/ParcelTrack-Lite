@@ -109,7 +109,6 @@ require dirname(__DIR__) . '/src/bootstrap.php';
           <?php m2_nav_links($user); ?>
           <a class="secondary" href="/?page=password">Change password</a>
         </nav>
-        <p class="muted">Your account is ready. Parcel registration and delivery functions will be connected by the group.</p>
         <form method="post" action="/?page=logout">
           <?= csrf() ?>
           <button class="outline">Sign out</button>

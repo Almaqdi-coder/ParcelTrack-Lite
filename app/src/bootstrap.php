@@ -91,7 +91,7 @@ function record_attempt(string $bucket, int $window): void {
 }
 
 $page = $_GET['page'] ?? 'login';
-if (!is_string($page) || !in_array($page, ['login','register','dashboard','users','password','logout','admin_dashboard','assign','my_parcels','update_parcel','proof'], true)) { http_response_code(404); exit('Page not found.'); }
+if (!is_string($page) || !in_array($page, ['login','register','dashboard','users','password','logout','admin_dashboard','assign','my_parcels','update_parcel','proof','register_parcel','seller_parcels','parcel_detail','track'], true)) { http_response_code(404); exit('Page not found.'); }
 $errors = [];
 $notice = $_SESSION['notice'] ?? null;
 unset($_SESSION['notice']);
@@ -100,6 +100,8 @@ if (in_array($page, ['dashboard','password','logout'], true)) { $user = require_
 if ($page === 'users') { $user = require_admin(); }
 require_once __DIR__ . '/m3.php';   // Module 3 (delivery update + admin dashboard)
 $user = m3_authorize($page, $user);
+require_once __DIR__ . '/m2.php';   // Module 2 (parcel registration + public tracking)
+$user = m2_authorize($page, $user);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals(token(), text('csrf'))) { http_response_code(403); exit('Your form expired. Refresh the page and try again.'); }
@@ -188,6 +190,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         setcookie(session_name(), '', ['expires' => time() - 3600, 'path' => '/', 'httponly' => true, 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off', 'samesite' => 'Lax']);
         session_destroy();
         go('login');
+    } elseif (m2_handles($page)) {
+        m2_post($page, $user, $errors);
     } elseif (m3_handles($page)) {
         m3_post($page, $user, $errors);
     } else { http_response_code(400); $errors[] = 'Invalid action.'; }

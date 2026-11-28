@@ -91,8 +91,8 @@ function record_attempt(string $bucket, int $window): void {
     query('INSERT INTO login_limits (bucket,attempts,window_started) VALUES (?,1,?) ON DUPLICATE KEY UPDATE attempts = IF(window_started <= ?,1,attempts + 1), window_started = IF(window_started <= ?,?,window_started)', [$bucket, $now, $now - $window, $now - $window, $now]);
 }
 
-$page = $_GET['page'] ?? 'login';
-if (!is_string($page) || !in_array($page, ['login','register','dashboard','users','password','logout','admin_dashboard','admin_parcels','assign','my_parcels','update_parcel','proof','register_parcel','seller_parcels','parcel_detail','track'], true)) { http_response_code(404); exit('Page not found.'); }
+$page = $_GET['page'] ?? ($_SERVER['REQUEST_METHOD'] === 'POST' ? 'login' : 'home');
+if (!is_string($page) || !in_array($page, ['home','setup','login','register','dashboard','users','password','logout','admin_dashboard','admin_parcels','assign','my_parcels','update_parcel','proof','register_parcel','seller_parcels','parcel_detail','track'], true)) { http_response_code(404); exit('Page not found.'); }
 $errors = [];
 $notice = $_SESSION['notice'] ?? null;
 unset($_SESSION['notice']);
@@ -147,7 +147,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $role = $page === 'register' ? 'Seller' : 'Rider';
             if (create_user($name, $email, $password, $role)) {
                 audit($role === 'Seller' ? 'seller_registered' : 'rider_created', $user ? (int)$user['id'] : null);
-                $_SESSION['notice'] = $role . ' account created successfully.';
+                $_SESSION['notice'] = $role === 'Seller'
+                    ? 'Seller account created successfully. Sign in with the email you just registered.'
+                    : 'Rider account created successfully.';
                 go($page === 'register' ? 'login' : 'users');
             }
             $errors[] = 'Account could not be created. Check the details or use a different email.';

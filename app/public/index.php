@@ -5,6 +5,13 @@ if (!in_array($requestPath, ['/', '/index.php'], true)) {
   exit('Page not found.');
 }
 require dirname(__DIR__) . '/src/bootstrap.php';
+if ($page === 'setup' && $user) {
+    go('dashboard');
+}
+if ($page === 'home' || $page === 'setup') {
+    require dirname(__DIR__) . '/src/landing.php';
+    return;
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -16,7 +23,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
 </head>
 <body>
   <header>
-    <a class="brand" href="/?page=<?= $user ? 'dashboard' : 'login' ?>">
+    <a class="brand" href="/">
       <span class="mark">P</span> ParcelTrack <b>Lite</b>
     </a>
     <span class="top-label">ACCOUNT PORTAL</span>
@@ -61,7 +68,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
           </label>
           <button>Sign in <span>→</span></button>
         </form>
-        <p class="foot">New seller? <a href="/?page=register">Create your account</a></p>
+        <p class="foot">New seller? <a href="/?page=setup">Set up your account</a></p>
         <p class="foot">Have a tracking number? <a href="/?page=track">Track a parcel</a></p>
 
       <?php elseif ($page === 'register'): ?>
@@ -89,7 +96,7 @@ require dirname(__DIR__) . '/src/bootstrap.php';
           </label>
           <button>Create seller account <span>→</span></button>
         </form>
-        <p class="foot"><a href="/?page=login">Back to sign in</a></p>
+        <p class="foot"><a href="/?page=setup">Back to account setup</a> · <a href="/?page=login">Sign in</a></p>
 
       <?php elseif ($page === 'dashboard'): ?>
         <p class="eyebrow">ACCOUNT OVERVIEW</p>

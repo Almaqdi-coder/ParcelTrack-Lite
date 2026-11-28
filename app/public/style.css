@@ -4,8 +4,8 @@
 
 body {
     margin: 0;
-    background: #f3f5f4;
-    color: #152e2a;
+    background: #fffaf5;
+    color: #322018;
     font-family: Segoe UI, Arial, sans-serif;
     font-size: 15px
 }
@@ -16,7 +16,7 @@ header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    border-bottom: 1px solid #dce4df;
+    border-bottom: 1px solid #ead9cb;
     background: #fff
 }
 
@@ -25,19 +25,19 @@ header {
     align-items: center;
     gap: 10px;
     font-size: 23px;
-    color: #153d33;
+    color: #69361f;
     text-decoration: none
 }
 
 .brand b {
     font-weight: 400;
-    color: #71857d
+    color: #6d5040
 }
 
 .mark {
     display: inline-grid;
     place-items: center;
-    background: #164d3c;
+    background: #b74314;
     color: #fff;
     border-radius: 11px;
     width: 38px;
@@ -50,7 +50,7 @@ header {
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 1.8px;
-    color: #657e73
+    color: #774c38
 }
 
 main {
@@ -88,7 +88,7 @@ h3 {
 }
 
 .intro {
-    color: #65776e;
+    color: #6d5040;
     line-height: 1.8;
     max-width: 365px
 }
@@ -99,13 +99,13 @@ h3 {
     gap: 9px;
     font-size: 12px;
     margin: 42px 0;
-    color: #527063
+    color: #7a4d35
 }
 
 .route span {
     display: grid;
     place-items: center;
-    border: 1px solid #aebfb4;
+    border: 1px solid #c9a894;
     border-radius: 50%;
     width: 25px;
     height: 25px;
@@ -115,32 +115,32 @@ h3 {
 .route i {
     width: 15px;
     height: 1px;
-    background: #bdcdc3
+    background: #e1c0aa
 }
 
 .owner {
-    border-top: 1px solid #d6e1d9;
+    border-top: 1px solid #ead9cb;
     padding-top: 22px;
     line-height: 1.9;
     font-size: 12px;
-    color: #718176
+    color: #735644
 }
 
 .owner strong {
-    color: #405b4d
+    color: #633722
 }
 
 .panel {
     background: #fff;
-    border: 1px solid #dce5de;
+    border: 1px solid #ead9cb;
     border-radius: 20px;
     padding: 36px;
-    box-shadow: 0 10px 35px #163b2210;
+    box-shadow: 0 10px 35px #76340e12;
     min-width: 0
 }
 
 .muted {
-    color: #6c7e73;
+    color: #6d5040;
     line-height: 1.7;
     font-size: 14px
 }
@@ -162,21 +162,21 @@ input {
     width: 100%;
     padding: 13px 12px;
     border-radius: 8px;
-    border: 1px solid #cbd7ce;
+    border: 1px solid #cfaf9b;
     margin-top: 8px;
-    background: #fcfdfc;
-    color: #1d382d
+    background: #fffcf8;
+    color: #322018
 }
 
 input:focus {
-    outline: 2px solid #6b9b80;
+    outline: 2px solid #a83a12;
     outline-offset: 2px
 }
 
 button,
 .button {
     border: 0;
-    background: #184f3c;
+    background: #b74314;
     color: #fff;
     border-radius: 9px;
     padding: 14px 17px;
@@ -196,17 +196,17 @@ button span {
 
 button:hover,
 .button:hover {
-    background: #23664d
+    background: #8d3010
 }
 
 .outline {
     background: #fff;
-    color: #1b563f;
-    border: 1px solid #bdcfc2
+    color: #8d3010;
+    border: 1px solid #ccad98
 }
 
 .outline:hover {
-    background: #edf6ef
+    background: #fff0e3
 }
 
 .small {
@@ -218,14 +218,14 @@ button:hover,
 
 small {
     display: block;
-    color: #75857a;
+    color: #6d5040;
     font-size: 11px;
     line-height: 1.6;
     margin-top: 7px
 }
 
 a {
-    color: #24694d;
+    color: #93320e;
     text-underline-offset: 3px
 }
 
@@ -245,8 +245,8 @@ a {
 }
 
 .notice {
-    background: #e9f6ed;
-    color: #20563c
+    background: #fff0e3;
+    color: #813716
 }
 
 .error {
@@ -258,13 +258,13 @@ a {
     display: grid;
     gap: 8px;
     padding: 24px 0;
-    border-block: 1px solid #e6ebe7;
+    border-block: 1px solid #ead9cb;
     margin: 25px 0
 }
 
 .account span {
     font-size: 11px;
-    color: #76877c
+    color: #6d5040
 }
 
 .account strong {
@@ -298,12 +298,12 @@ th,
 td {
     text-align: left;
     padding: 11px 7px;
-    border-bottom: 1px solid #e0e8e2;
+    border-bottom: 1px solid #ead9cb;
     overflow-wrap: anywhere
 }
 
 th {
-    color: #75877a
+    color: #6d5040
 }
 
 .panel td form {
@@ -313,7 +313,7 @@ th {
 footer {
     padding: 22px 6%;
     font-size: 11px;
-    color: #7b8c80
+    color: #6d5040
 }
 
 @media(max-width:850px) {
@@ -387,7 +387,7 @@ main.wide aside {
 }
 
 .stat {
-    border: 1px solid #dce5de;
+    border: 1px solid #ead9cb;
     border-radius: 14px;
     padding: 16px
 }
@@ -399,7 +399,7 @@ main.wide aside {
 
 .stat span {
     font-size: 11px;
-    color: #75877a
+    color: #6d5040
 }
 
 .badge {
@@ -408,8 +408,8 @@ main.wide aside {
     border-radius: 99px;
     font-size: 11px;
     font-weight: 700;
-    background: #eef3ef;
-    color: #3d5a4a
+    background: #f6ebe4;
+    color: #69452f
 }
 
 .badge.s-assigned {
@@ -423,8 +423,8 @@ main.wide aside {
 }
 
 .badge.s-delivered {
-    background: #dcf3e4;
-    color: #1d6b3a
+    background: #f8e5d3;
+    color: #803e1a
 }
 
 .badge.s-failed {
@@ -445,7 +445,7 @@ form.inline select {
 
 select {
     padding: 9px;
-    border: 1px solid #cfdad2;
+    border: 1px solid #ead9cb;
     border-radius: 10px;
     font: inherit;
     background: #fff;
@@ -478,7 +478,7 @@ form.m2-search select {
 }
 
 .m2-timeline li {
-    border-left: 2px solid #cbd7ce;
+    border-left: 2px solid #cfaf9b;
     margin-left: 6px;
     padding: 0 0 16px 18px;
     position: relative
@@ -492,11 +492,11 @@ form.m2-search select {
     width: 12px;
     height: 12px;
     border-radius: 50%;
-    background: #184f3c
+    background: #b74314
 }
 
 .m2-timeline li span {
     display: block;
     font-size: 12px;
-    color: #75877a
+    color: #6d5040
 }

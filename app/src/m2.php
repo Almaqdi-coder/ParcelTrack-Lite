@@ -165,6 +165,7 @@ function m2_create_parcel(int $sellerId, array $c): array
                 "INSERT INTO status_history (parcel_id, old_status, status, changed_by, note) VALUES (?, NULL, 'Registered', ?, 'Registered by seller')",
                 [$id, $sellerId]
             );
+            audit('parcel_registered', $sellerId);
             $pdo->commit();
             return [$id, $tn];
         } catch (PDOException $ex) {
@@ -184,7 +185,6 @@ function m2_post(string $page, array $user, array &$errors): void
     [$clean, $errs] = m2_validate($_POST);
     if ($errs) { http_response_code(400); foreach ($errs as $m) { $errors[] = $m; } audit('parcel_validation_failed', (int)$user['id']); return; }
     [$id, $tn] = m2_create_parcel((int)$user['id'], $clean);
-    audit('parcel_registered', (int)$user['id']);
     $_SESSION['notice'] = 'Parcel registered. Tracking number: ' . $tn;
     m2_go('parcel_detail', ['id' => $id]);
 }
@@ -247,7 +247,7 @@ function m2_prepare_track(): void
     if (!$parcel) {
         record_attempt($misses, 600);
         http_response_code(404);      // same generic answer for malformed and unknown numbers
-        $GLOBALS['m2_track'] = ['state' => 'notfound'];
+        $GLOBALS['m2_track'] = ['state' => 'notfound', 'tn' => $tn];
         return;
     }
     $history = query('SELECT status, changed_at FROM status_history WHERE parcel_id = ? ORDER BY changed_at ASC, id ASC', [(int)$parcel['id']])->fetchAll();
@@ -403,11 +403,11 @@ function m2_view_track(array $t, ?array $user): void
     <p class="muted">Enter the tracking number you received from the seller. No login needed.</p>
     <form method="get" action="/" class="inline m2-search">
       <input type="hidden" name="page" value="track">
-      <input name="no" maxlength="40" placeholder="PT-XXXX-XXXX-XXXX-XXXX" aria-label="Tracking number" required value="<?= $t['state'] === 'found' ? e($t['tn']) : '' ?>">
+      <input name="no" maxlength="40" placeholder="PT-XXXX-XXXX-XXXX-XXXX" aria-label="Tracking number" autocomplete="off" spellcheck="false" required value="<?= e($t['tn'] ?? '') ?>">
       <button class="small">Track</button>
     </form>
     <?php if ($t['state'] === 'notfound'): ?>
-      <div class="error" role="alert">We could not find tracking information for that number. Please check it and try again.</div>
+      <div class="error" role="alert">We could not find tracking information for that number. Check the number your seller shared and try again.</div>
     <?php elseif ($t['state'] === 'limited'): ?>
       <div class="error" role="alert">Too many requests. Please wait a few minutes and try again.</div>
     <?php elseif ($t['state'] === 'found'): ?>
@@ -419,6 +419,6 @@ function m2_view_track(array $t, ?array $user): void
       <?php m2_view_timeline($t['history']); ?>
       <small>For privacy, recipient and address details are never shown here.</small>
     <?php endif; ?>
-    <p class="foot"><a href="<?= e(m2_url($user ? 'dashboard' : 'login')) ?>">← <?= $user ? 'Back to account' : 'Account portal' ?></a></p>
+    <p class="foot"><a href="<?= e($user ? m2_url('dashboard') : '/') ?>">← <?= $user ? 'Back to account' : 'Back to home' ?></a></p>
     <?php
 }

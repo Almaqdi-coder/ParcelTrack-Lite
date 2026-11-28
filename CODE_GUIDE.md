@@ -15,4 +15,4 @@ In app/public/index.php, the role check in the interface only determines which l
 
 M1 is separate from M3's Admin dashboard: the account landing page here is an account overview. Parcel summary counts remain M3's responsibility.
 
-Know the limitations: attempt checks and updates use separate database operations, so very high concurrency needs a transactional limiter. A registered email is not verified by email in this demo. A password uniqueness reminder cannot detect reuse on other services. No password-reset feature is claimed because the required M1 scope specifies change password. No M2/M3 functionality or production deployment is claimed.
+Know the limitations: attempt checks and updates use separate database operations, so very high concurrency needs a transactional limiter. A registered email is not verified by email in this demo. A password uniqueness reminder cannot detect reuse on other services. No password-reset feature is claimed because the required M1 scope specifies change password. M2 and M3 use these account and session helpers through the shared bootstrap.

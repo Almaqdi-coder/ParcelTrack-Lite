@@ -8,6 +8,7 @@ declare(strict_types=1);
  *
  * Pages (all reached as /?page=NAME):
  *   admin_dashboard  Admin  parcels counted by status + recent updates   (F3.4)
+ *   admin_parcels    Admin  browse all parcels and view their details
  *   assign           Admin  assign a parcel to a rider                   (F3.1)
  *   my_parcels       Rider  only the parcels assigned to this rider      (F3.2)
  *   update_parcel    Rider  change status, one JPG/PNG proof photo       (F3.3)
@@ -21,7 +22,7 @@ declare(strict_types=1);
  * status_history and audit_log (ids only, no personal data).
  */
 
-const M3_PAGES = ['admin_dashboard', 'assign', 'my_parcels', 'update_parcel', 'proof'];
+const M3_PAGES = ['admin_dashboard', 'admin_parcels', 'assign', 'my_parcels', 'update_parcel', 'proof'];
 const M3_STATUSES = ['Registered', 'Assigned', 'Out for Delivery', 'Delivered', 'Failed'];
 /** What a rider may change a status to. No skipping, no going back. */
 const M3_RIDER_TRANSITIONS = [
@@ -29,6 +30,8 @@ const M3_RIDER_TRANSITIONS = [
     'Out for Delivery' => ['Delivered', 'Failed'],
 ];
 const M3_MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+const M3_MAX_PHOTO_PIXELS = 12_000_000;
+const M3_ADMIN_PAGE_SIZE = 20;
 
 function m3_handles(string $page): bool { return in_array($page, M3_PAGES, true); }
 
@@ -66,7 +69,13 @@ function m3_int(mixed $value): int|false
 function m3_authorize(string $page, ?array $user): ?array
 {
     if (!m3_handles($page)) { return $user; }
-    if ($page === 'admin_dashboard' || $page === 'assign') { return require_admin(); }
+    if (in_array($page, ['admin_dashboard', 'admin_parcels', 'assign'], true)) {
+        $admin = require_admin();
+        if ($page === 'admin_parcels' && isset($_GET['id'])) {
+            $GLOBALS['m3_parcel'] = m3_load_parcel();
+        }
+        return $admin;
+    }
 
     $u = require_user();
     if ($page === 'proof') {
@@ -74,20 +83,23 @@ function m3_authorize(string $page, ?array $user): ?array
         m3_send_proof($u);
     }
     if ($u['role'] !== 'Rider') { m3_deny(403, 'Access denied. Rider permission is required.'); }
-    if ($page === 'update_parcel') { $GLOBALS['m3_parcel'] = m3_own_parcel($u); }
+    if ($page === 'update_parcel') { $GLOBALS['m3_parcel'] = m3_load_parcel((int)$u['id']); }
     return $u;
 }
 
-/** The rider_id condition IS the access-control check (anti IDOR). */
-function m3_own_parcel(array $rider): array
+/** Riders are scoped to their own assignments. The caller checks the role first. */
+function m3_load_parcel(?int $riderId = null): array
 {
     $id = m3_int($_GET['id'] ?? null);
     if (!$id) { m3_deny(404, 'Parcel not found.'); }
-    $parcel = query(
-        'SELECT id, tracking_number, recipient_name, phone, address, weight, current_status, rider_id
-         FROM parcels WHERE id = ? AND rider_id = ?',
-        [$id, (int)$rider['id']]
-    )->fetch();
+    $sql = 'SELECT id, tracking_number, recipient_name, phone, address, weight, current_status, rider_id
+            FROM parcels WHERE id = ?';
+    $params = [$id];
+    if ($riderId !== null) {
+        $sql .= ' AND rider_id = ?';
+        $params[] = $riderId;
+    }
+    $parcel = query($sql, $params)->fetch();
     if (!$parcel) { m3_deny(404, 'Parcel not found.'); }
     return $parcel;
 }
@@ -138,11 +150,14 @@ function m3_save_photo(?array $file): string
     $info = @getimagesize($file['tmp_name']);
     $type = $info[2] ?? null;
     if (!$info || !in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true)
-        || (int)$info[0] < 1 || (int)$info[1] < 1 || (int)$info[0] > 20000 || (int)$info[1] > 20000) {
+        || $info[0] < 1 || $info[1] < 1 || $info[0] * $info[1] > M3_MAX_PHOTO_PIXELS) {
         throw new RuntimeException('File content is not a valid JPG or PNG image.');
     }
+    if (!function_exists('imagecreatefromstring')) {
+        throw new LogicException('PHP GD is required for proof photo validation.');
+    }
     $data = (string)file_get_contents($file['tmp_name']);
-    if (preg_match('/<\?(php|=)/i', $data) || (function_exists('imagecreatefromstring') && @imagecreatefromstring($data) === false)) {
+    if (preg_match('/<\?(php|=)/i', $data) || @imagecreatefromstring($data) === false) {
         throw new RuntimeException('File content is not a valid JPG or PNG image.');
     }
     if (($type === IMAGETYPE_PNG) !== ($ext === 'png')) { throw new RuntimeException('File extension does not match file content.'); }
@@ -174,29 +189,35 @@ function m3_post_assign(array $user, array &$errors): void
     $riderId = m3_int($_POST['rider_id'] ?? null);
     if (!$parcelId || !$riderId) { http_response_code(400); $errors[] = 'Select a valid parcel and rider.'; return; }
 
-    $rider = query("SELECT id FROM users WHERE id = ? AND role = 'Rider' AND active = 1", [$riderId])->fetch();
-    $parcel = query('SELECT id, current_status FROM parcels WHERE id = ?', [$parcelId])->fetch();
-    if (!$rider || !$parcel) { http_response_code(404); $errors[] = 'Parcel or rider not found.'; return; }
-    if (!in_array($parcel['current_status'], ['Registered', 'Assigned'], true)) {
-        http_response_code(409);
-        $errors[] = 'This parcel is already being delivered and cannot be reassigned.';
-        return;
-    }
-
     $pdo = db();
     $pdo->beginTransaction();
     try {
+        // Lock the parcel while checking its status so a Rider update cannot be overwritten.
+        $parcel = query('SELECT current_status FROM parcels WHERE id = ? FOR UPDATE', [$parcelId])->fetch();
+        $rider = query("SELECT id FROM users WHERE id = ? AND role = 'Rider' AND active = 1 FOR UPDATE", [$riderId])->fetch();
+        if (!$parcel || !$rider) {
+            $pdo->rollBack();
+            http_response_code(404);
+            $errors[] = 'Parcel or rider not found.';
+            return;
+        }
+        if (!in_array($parcel['current_status'], ['Registered', 'Assigned'], true)) {
+            $pdo->rollBack();
+            http_response_code(409);
+            $errors[] = 'This parcel is already being delivered and cannot be reassigned.';
+            return;
+        }
         query("UPDATE parcels SET rider_id = ?, current_status = 'Assigned' WHERE id = ?", [$riderId, $parcelId]);
         query(
             "INSERT INTO status_history (parcel_id, old_status, status, changed_by, note) VALUES (?, ?, 'Assigned', ?, 'Assigned by admin')",
             [$parcelId, $parcel['current_status'], (int)$user['id']]
         );
+        audit('parcel_assigned', (int)$user['id']);
         $pdo->commit();
     } catch (Throwable $ex) {
-        $pdo->rollBack();
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
         throw $ex;
     }
-    audit('parcel_assigned', (int)$user['id']);
     $_SESSION['notice'] = 'Parcel assigned.';
     m3_go('assign');
 }
@@ -208,18 +229,24 @@ function m3_post_update(array $user, array &$errors): void
     $new = text('new_status');
     if (!in_array($new, $allowed, true)) { http_response_code(400); $errors[] = 'That status change is not allowed.'; return; }
 
+    $note = mb_substr(text('note'), 0, 200);
+    $pdo = db();
+    $saved = null;
+    $file = $_FILES['proof'] ?? null;
     try {
-        $saved = m3_save_photo($_FILES['proof'] ?? null);
+        if ($new === 'Delivered' || $new === 'Failed') {
+            $saved = m3_save_photo($file);
+        } elseif ($file && ($file['error'] ?? null) !== UPLOAD_ERR_NO_FILE) {
+            throw new RuntimeException('Attach a proof photo when recording a delivery outcome.');
+        }
     } catch (RuntimeException $ex) {
         http_response_code(400);
         $errors[] = $ex->getMessage();
         return;
     }
-    $note = mb_substr(text('note'), 0, 200);
 
-    $pdo = db();
-    $pdo->beginTransaction();
     try {
+        $pdo->beginTransaction();
         // Also checks the old status, so two quick requests cannot both succeed.
         $changed = query(
             'UPDATE parcels SET current_status = ? WHERE id = ? AND rider_id = ? AND current_status = ?',
@@ -230,10 +257,11 @@ function m3_post_update(array $user, array &$errors): void
             'INSERT INTO status_history (parcel_id, old_status, status, changed_by, photo_path, note) VALUES (?, ?, ?, ?, ?, ?)',
             [(int)$parcel['id'], $parcel['current_status'], $new, (int)$user['id'], $saved, $note]
         );
+        audit('parcel_status_changed', (int)$user['id']);
         $pdo->commit();
     } catch (Throwable $ex) {
-        $pdo->rollBack();
-        @unlink(m3_upload_dir() . DIRECTORY_SEPARATOR . $saved);
+        if ($pdo->inTransaction()) { $pdo->rollBack(); }
+        if ($saved !== null) { @unlink(m3_upload_dir() . DIRECTORY_SEPARATOR . $saved); }
         if ($ex instanceof RuntimeException && $ex->getMessage() === 'conflict') {
             http_response_code(409);
             $errors[] = 'This parcel was just changed. Reload the page and try again.';
@@ -241,7 +269,6 @@ function m3_post_update(array $user, array &$errors): void
         }
         throw $ex;
     }
-    audit('parcel_status_changed', (int)$user['id']);
     $_SESSION['notice'] = 'Status updated.';
     m3_go('my_parcels');
 }
@@ -266,7 +293,7 @@ function m3_nav_links(array $user): void
 function m3_subnav(array $user, string $page): void
 {
     $items = $user['role'] === 'Admin'
-        ? ['admin_dashboard' => 'Dashboard', 'assign' => 'Assign parcels']
+        ? ['admin_dashboard' => 'Dashboard', 'admin_parcels' => 'All parcels', 'assign' => 'Assign parcels']
         : ['my_parcels' => 'My parcels'];
     echo '<div class="subnav">';
     foreach ($items as $key => $label) {
@@ -280,9 +307,12 @@ function m3_render(string $page, array $user): void
     m3_subnav($user, $page);
     match ($page) {
         'admin_dashboard' => m3_view_dashboard(),
+        'admin_parcels'   => isset($GLOBALS['m3_parcel'])
+            ? m3_view_parcel($GLOBALS['m3_parcel'], false)
+            : m3_view_admin_parcels(),
         'assign'          => m3_view_assign(),
         'my_parcels'      => m3_view_my_parcels($user),
-        'update_parcel'   => m3_view_update($GLOBALS['m3_parcel']),
+        'update_parcel'   => m3_view_parcel($GLOBALS['m3_parcel'], true),
         default           => null,
     };
 }
@@ -407,7 +437,42 @@ function m3_view_my_parcels(array $user): void
     <?php
 }
 
-function m3_view_update(array $parcel): void
+function m3_view_admin_parcels(): void
+{
+    $before = m3_int($_GET['before'] ?? null);
+    $stmt = db()->prepare(
+        'SELECT id, tracking_number, current_status FROM parcels'
+        . ($before ? ' WHERE id < ?' : '') . ' ORDER BY id DESC LIMIT ?'
+    );
+    if ($before) { $stmt->bindValue(1, $before, PDO::PARAM_INT); }
+    $stmt->bindValue($before ? 2 : 1, M3_ADMIN_PAGE_SIZE + 1, PDO::PARAM_INT);
+    $stmt->execute();
+    $parcels = $stmt->fetchAll();
+    $more = count($parcels) > M3_ADMIN_PAGE_SIZE;
+    if ($more) { array_pop($parcels); }
+    ?>
+    <h2>All parcels</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tracking no.</th><th>Status</th><th>Details</th></tr></thead>
+        <tbody>
+          <?php foreach ($parcels as $p): ?>
+            <tr>
+              <td><?= e($p['tracking_number']) ?></td>
+              <td><?= m3_badge((string)$p['current_status']) ?></td>
+              <td><a href="<?= e(m3_url('admin_parcels', ['id' => $p['id']])) ?>">View</a></td>
+            </tr>
+          <?php endforeach; ?>
+          <?php if (!$parcels): ?><tr><td colspan="3" class="muted">No parcels to show.</td></tr><?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+    <?php if ($before): ?><a href="<?= e(m3_url('admin_parcels')) ?>">Newest parcels</a><?php endif; ?>
+    <?php if ($more): ?><a href="<?= e(m3_url('admin_parcels', ['before' => end($parcels)['id']])) ?>">Older parcels →</a><?php endif; ?>
+    <?php
+}
+
+function m3_view_parcel(array $parcel, bool $canUpdate): void
 {
     $allowed = M3_RIDER_TRANSITIONS[$parcel['current_status']] ?? [];
     $history = query(
@@ -415,7 +480,7 @@ function m3_view_update(array $parcel): void
         [(int)$parcel['id']]
     )->fetchAll();
     ?>
-    <p class="eyebrow">RIDER</p>
+    <p class="eyebrow"><?= $canUpdate ? 'RIDER' : 'ADMINISTRATOR' ?></p>
     <h2><?= e($parcel['tracking_number']) ?> <?= m3_badge((string)$parcel['current_status']) ?></h2>
     <div class="account">
       <span>Recipient</span><strong><?= e($parcel['recipient_name']) ?></strong>
@@ -423,7 +488,7 @@ function m3_view_update(array $parcel): void
       <span>Phone and weight</span><strong><?= e($parcel['phone']) ?> · <?= e($parcel['weight']) ?> kg</strong>
     </div>
 
-    <?php if ($allowed): ?>
+    <?php if ($canUpdate && $allowed): ?>
       <form method="post" action="<?= e(m3_url('update_parcel', ['id' => $parcel['id']])) ?>" enctype="multipart/form-data">
         <?= csrf() ?>
         <label>
@@ -433,8 +498,8 @@ function m3_view_update(array $parcel): void
           </select>
         </label>
         <label>
-          Proof photo (one JPG or PNG, max 2 MB)
-          <input type="file" name="proof" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required>
+          Proof photo for Delivered or Failed (JPG or PNG, max 2 MB)
+          <input type="file" name="proof" accept=".jpg,.jpeg,.png,image/jpeg,image/png">
         </label>
         <label>
           Note (optional)
@@ -442,7 +507,7 @@ function m3_view_update(array $parcel): void
         </label>
         <button>Update status</button>
       </form>
-    <?php else: ?>
+    <?php elseif ($canUpdate): ?>
       <div class="notice">This parcel is closed. No further updates are possible.</div>
     <?php endif; ?>
 
@@ -462,6 +527,6 @@ function m3_view_update(array $parcel): void
         </tbody>
       </table>
     </div>
-    <p class="foot"><a href="<?= e(m3_url('my_parcels')) ?>">← Back to my parcels</a></p>
+    <p class="foot"><a href="<?= e(m3_url($canUpdate ? 'my_parcels' : 'admin_parcels')) ?>">← Back to parcels</a></p>
     <?php
 }

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
+ini_set('zend.exception_ignore_args', '1');
 date_default_timezone_set('Asia/Kuala_Lumpur');
 set_exception_handler(function (Throwable $e): void {
     error_log((string)$e);
@@ -22,7 +23,7 @@ function db(): PDO {
     static $pdo;
     if (!$pdo) {
         $file = dirname(__DIR__, 2) . '/config.local.php';
-        if (!is_file($file)) { throw new RuntimeException('Run Start-Demo.ps1 or configure config.local.php first.'); }
+        if (!is_file($file)) { throw new RuntimeException('Create config.local.php from config.example.php and set the database connection.'); }
         $cfg = require $file;
         $pdo = new PDO($cfg['dsn'], $cfg['username'], $cfg['password'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_EMULATE_PREPARES => false]);
         $pdo->exec("SET time_zone = '+08:00'");
@@ -90,8 +91,8 @@ function record_attempt(string $bucket, int $window): void {
     query('INSERT INTO login_limits (bucket,attempts,window_started) VALUES (?,1,?) ON DUPLICATE KEY UPDATE attempts = IF(window_started <= ?,1,attempts + 1), window_started = IF(window_started <= ?,?,window_started)', [$bucket, $now, $now - $window, $now - $window, $now]);
 }
 
-$page = $_GET['page'] ?? 'login';
-if (!is_string($page) || !in_array($page, ['login','register','dashboard','users','password','logout','admin_dashboard','assign','my_parcels','update_parcel','proof','register_parcel','seller_parcels','parcel_detail','track'], true)) { http_response_code(404); exit('Page not found.'); }
+$page = $_GET['page'] ?? ($_SERVER['REQUEST_METHOD'] === 'POST' ? 'login' : 'home');
+if (!is_string($page) || !in_array($page, ['home','setup','login','register','dashboard','users','password','logout','admin_dashboard','admin_parcels','assign','my_parcels','update_parcel','proof','register_parcel','seller_parcels','parcel_detail','track'], true)) { http_response_code(404); exit('Page not found.'); }
 $errors = [];
 $notice = $_SESSION['notice'] ?? null;
 unset($_SESSION['notice']);
@@ -146,7 +147,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $role = $page === 'register' ? 'Seller' : 'Rider';
             if (create_user($name, $email, $password, $role)) {
                 audit($role === 'Seller' ? 'seller_registered' : 'rider_created', $user ? (int)$user['id'] : null);
-                $_SESSION['notice'] = $role . ' account created successfully.';
+                $_SESSION['notice'] = $role === 'Seller'
+                    ? 'Seller account created successfully. Sign in with the email you just registered.'
+                    : 'Rider account created successfully.';
                 go($page === 'register' ? 'login' : 'users');
             }
             $errors[] = 'Account could not be created. Check the details or use a different email.';

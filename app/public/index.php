@@ -383,5 +383,6 @@ if ($user) {
   <?php endif; ?>
 
   <footer>ParcelTrack Lite · Secure parcel tracking for RapidExpress</footer>
+  <script src="/qr-app.js" defer></script>
 </body>
 </html>

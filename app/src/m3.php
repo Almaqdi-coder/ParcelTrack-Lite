@@ -59,6 +59,11 @@ function m3_authorize(string $page, ?array $user): ?array
         $admin = require_admin();
         if ($page === 'admin_parcels' && isset($_GET['id'])) {
             $GLOBALS['m3_parcel'] = m3_load_parcel();
+        } elseif ($page === 'admin_parcels' && isset($_GET['tn']) && is_string($_GET['tn'])) {
+            $tn = strtoupper(trim($_GET['tn']));
+            $row = $tn !== '' ? query('SELECT id FROM parcels WHERE tracking_number = ?', [$tn])->fetch() : false;
+            if ($row) { m3_go('admin_parcels', ['id' => (int)$row['id']]); }
+            $GLOBALS['m3_scan_error'] = 'No parcel found matching scanned tracking number.';
         }
         return $admin;
     }
@@ -69,6 +74,12 @@ function m3_authorize(string $page, ?array $user): ?array
     }
     if ($u['role'] !== 'Rider') { m3_deny(403, 'Access denied. Rider permission is required.'); }
     if ($page === 'update_parcel') { $GLOBALS['m3_parcel'] = m3_load_parcel((int)$u['id']); }
+    if ($page === 'my_parcels' && isset($_GET['tn']) && is_string($_GET['tn'])) {
+        $tn = strtoupper(trim($_GET['tn']));
+        $row = $tn !== '' ? query('SELECT id FROM parcels WHERE tracking_number = ? AND rider_id = ?', [$tn, (int)$u['id']])->fetch() : false;
+        if ($row) { m3_go('update_parcel', ['id' => (int)$row['id']]); }
+        $GLOBALS['m3_scan_error'] = 'Scanned parcel is not in your assigned delivery queue.';
+    }
     return $u;
 }
 
@@ -420,8 +431,16 @@ function m3_view_my_parcels(array $user): void
     )->fetchAll();
     ?>
     <p class="eyebrow">RIDER</p>
-    <h2>My assigned parcels</h2>
-    <p class="muted">You only see parcels the administrator assigned to you.</p>
+    <div class="qr-page-head">
+      <div>
+        <h2>My assigned parcels</h2>
+        <p class="muted">You only see parcels the administrator assigned to you.</p>
+      </div>
+      <button type="button" class="small outline" data-qr-scan-open data-qr-target="rider_parcel">Scan Parcel QR</button>
+    </div>
+    <?php if (!empty($GLOBALS['m3_scan_error'])): ?>
+      <div class="error" role="alert"><?= e($GLOBALS['m3_scan_error']) ?></div>
+    <?php endif; ?>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Tracking no.</th><th>Recipient</th><th>Address</th><th>Status</th><th></th></tr></thead>
@@ -456,7 +475,15 @@ function m3_view_admin_parcels(): void
     $more = count($parcels) > M3_ADMIN_PAGE_SIZE;
     if ($more) { array_pop($parcels); }
     ?>
-    <h2>All parcels</h2>
+    <div class="qr-page-head">
+      <div>
+        <h2>All parcels</h2>
+      </div>
+      <button type="button" class="small outline" data-qr-scan-open data-qr-target="admin_parcel">Scan QR</button>
+    </div>
+    <?php if (!empty($GLOBALS['m3_scan_error'])): ?>
+      <div class="error" role="alert"><?= e($GLOBALS['m3_scan_error']) ?></div>
+    <?php endif; ?>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Tracking no.</th><th>Status</th><th>Details</th></tr></thead>
@@ -491,6 +518,25 @@ function m3_view_parcel(array $parcel, bool $canUpdate): void
       <div><span>Recipient</span><strong><?= e($parcel['recipient_name']) ?></strong></div>
       <div><span>Address</span><strong><?= e($parcel['address']) ?></strong></div>
       <div><span>Phone and weight</span><strong><?= e($parcel['phone']) ?> · <?= e($parcel['weight']) ?> kg</strong></div>
+    </div>
+    <div
+      class="qr-box"
+      data-qr-tn="<?= e($parcel['tracking_number']) ?>"
+      data-qr-recipient="<?= e($parcel['recipient_name']) ?>"
+      data-qr-phone="<?= e($parcel['phone']) ?>"
+      data-qr-address="<?= e($parcel['address']) ?>"
+      data-qr-weight="<?= e($parcel['weight']) ?>"
+    >
+      <canvas class="qr-canvas" width="160" height="160" aria-label="QR code for <?= e($parcel['tracking_number']) ?>"></canvas>
+      <div class="qr-meta">
+        <p class="eyebrow">PARCEL TRACKING QR</p>
+        <p class="tn"><?= e($parcel['tracking_number']) ?></p>
+        <p class="muted">Scan or download the label to track this parcel directly.</p>
+        <div class="qr-actions">
+          <button type="button" class="small outline" data-qr-download>Download QR</button>
+          <button type="button" class="small" data-qr-label-download>Download Shipping Label</button>
+        </div>
+      </div>
     </div>
     <?php if ($canUpdate && $allowed): ?>
       <?php if ($parcel['current_status'] === 'Assigned'): ?>

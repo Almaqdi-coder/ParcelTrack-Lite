@@ -381,10 +381,29 @@ function m2_view_detail(array $p): void
     <p class="eyebrow">SELLER</p>
     <h2><span class="tn"><?= e($p['tracking_number']) ?></span> <?= m2_badge((string)$p['current_status']) ?></h2>
     <div class="account">
-      <span>Recipient</span><strong><?= e($p['recipient_name']) ?></strong>
-      <span>Phone</span><strong><?= e($p['phone']) ?></strong>
-      <span>Address</span><strong><?= e($p['address']) ?></strong>
-      <span>Weight</span><strong><?= e($p['weight']) ?> kg</strong>
+      <div><span>Recipient</span><strong><?= e($p['recipient_name']) ?></strong></div>
+      <div><span>Phone</span><strong><?= e($p['phone']) ?></strong></div>
+      <div><span>Address</span><strong><?= e($p['address']) ?></strong></div>
+      <div><span>Weight</span><strong><?= e($p['weight']) ?> kg</strong></div>
+    </div>
+    <div
+      class="qr-box"
+      data-qr-tn="<?= e($p['tracking_number']) ?>"
+      data-qr-recipient="<?= e($p['recipient_name']) ?>"
+      data-qr-phone="<?= e($p['phone']) ?>"
+      data-qr-address="<?= e($p['address']) ?>"
+      data-qr-weight="<?= e($p['weight']) ?>"
+    >
+      <canvas class="qr-canvas" width="160" height="160" aria-label="QR code for <?= e($p['tracking_number']) ?>"></canvas>
+      <div class="qr-meta">
+        <p class="eyebrow">PARCEL TRACKING QR</p>
+        <p class="tn"><?= e($p['tracking_number']) ?></p>
+        <p class="muted">Scan with a phone camera or the built-in scanner to open live tracking updates.</p>
+        <div class="qr-actions">
+          <button type="button" class="small outline" data-qr-download>Download QR</button>
+          <button type="button" class="small" data-qr-label-download>Download Shipping Label</button>
+        </div>
+      </div>
     </div>
     <h3>Status history</h3>
     <?php m2_view_timeline($history); ?>
@@ -400,11 +419,12 @@ function m2_view_track(array $t, ?array $user): void
     ?>
     <p class="eyebrow">RAPIDEXPRESS / PARCELTRACK LITE</p>
     <h2>Track your parcel</h2>
-    <p class="muted">Enter the tracking number you received from the seller. No login needed.</p>
+    <p class="muted">Enter the tracking number you received from the seller or scan the parcel QR code. No login needed.</p>
     <form method="get" action="/" class="inline m2-search">
       <input type="hidden" name="page" value="track">
       <input name="no" maxlength="40" placeholder="PT-XXXX-XXXX-XXXX-XXXX" aria-label="Tracking number" autocomplete="off" spellcheck="false" required value="<?= e($t['tn'] ?? '') ?>">
       <button class="small">Track</button>
+      <button type="button" class="small outline" data-qr-scan-open data-qr-target="track">Scan QR</button>
     </form>
     <?php if ($t['state'] === 'notfound'): ?>
       <div class="error" role="alert">We could not find tracking information for that number. Check the number your seller shared and try again.</div>
@@ -412,8 +432,19 @@ function m2_view_track(array $t, ?array $user): void
       <div class="error" role="alert">Too many requests. Please wait a few minutes and try again.</div>
     <?php elseif ($t['state'] === 'found'): ?>
       <div class="account">
-        <span>Tracking number</span><strong class="tn"><?= e($t['tn']) ?></strong>
-        <span>Current status</span><strong><?= m2_badge($t['status']) ?></strong>
+        <div><span>Tracking number</span><strong class="tn"><?= e($t['tn']) ?></strong></div>
+        <div><span>Current status</span><strong><?= m2_badge($t['status']) ?></strong></div>
+      </div>
+      <div class="qr-box" data-qr-tn="<?= e($t['tn']) ?>">
+        <canvas class="qr-canvas" width="160" height="160" aria-label="QR code for <?= e($t['tn']) ?>"></canvas>
+        <div class="qr-meta">
+          <p class="eyebrow">PARCEL TRACKING QR</p>
+          <p class="tn"><?= e($t['tn']) ?></p>
+          <p class="muted">Save or share this QR code to check parcel progress without signing in.</p>
+          <div class="qr-actions">
+            <button type="button" class="small outline" data-qr-download>Download QR</button>
+          </div>
+        </div>
       </div>
       <h3>Status history</h3>
       <?php m2_view_timeline($t['history']); ?>
